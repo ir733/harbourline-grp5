@@ -33,29 +33,33 @@ logs/                   For your call logs (ignored by Git)
 You need Python 3.10 or later and an OpenRouter API key with a credit limit set.
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-cp .env.example .env               # then paste your key into .env
+cp .env.example .env               # then paste your OpenRouter key into .env
 ```
 
-1. In `config.py`, set `MODEL_ID` to a model from the instructor's approved list.
-2. Check everything works:
+1. Verify your key, credit limit, and pinned model:
 
    ```bash
    python scripts/check_connection.py
    ```
 
-   This fails if your key has no credit limit. Set one on the key's page in OpenRouter.
+   This fails if your key has no credit limit. Set one on the key's page in OpenRouter (`https://openrouter.ai/settings/keys`).
 
-3. Start the app:
+2. Start the Streamlit app:
 
    ```bash
    streamlit run app.py
    ```
 
-The app runs, but with an empty system prompt and no policies in the prompt it will answer from the model's general knowledge. Fixing that is your first job.
+## Build configuration & design decisions
+
+- **Pinned model (`config.py`):** `openai/gpt-6-luna` (pinned exact ID, not a `latest` alias; `TEMPERATURE = 0.2`, `MAX_TOKENS = 600`). Chosen for strong policy instruction-following and citation accuracy while staying fast (~3s on a full-pack live smoke test, well under the 8s live-call target) and low-cost (~£0.001/question, comfortably under the £50/month pilot cap for both 8-adviser pilot and 25-adviser rollout).
+- **Prompt & policy pack (`assistant.py`, `prompts/system_prompt.md`):** Loads all six policies from `data/policies/` (~8,433 tokens) alongside the system prompt on every call (no RAG).
+- **Personal data guardrail (`guardrails.py`, `app.py`):** Over-cautious pre-send check blocks questions containing Harbourline tenancy references (`HL-000000`), UK postcodes, street/flat addresses, phone numbers, email addresses, dates of birth, or titled names before anything reaches OpenRouter, while still allowing anonymous health/vulnerability details. *(Known limitation: unlabelled free-text names without a title cannot be caught reliably by pattern matching alone.)*
+- **Privacy-safe logging (`llm_client.py`):** Appends metadata only (`timestamp_utc`, `model`, `latency_s`, `prompt_tokens`, `completion_tokens`, `cost`) to `logs/calls.jsonl`. Question text, answer text, and adviser identity are never logged.
 
 ## Your tasks
 

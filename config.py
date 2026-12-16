@@ -18,7 +18,7 @@ APP_TITLE = "Harbourline Policy Assistant (training)"
 # list, in OpenRouter's "provider/model-name" format. Do not use a "latest"
 # alias: the model behind it can change without warning, which would make
 # your evaluation results meaningless.
-MODEL_ID = ""
+MODEL_ID = "openai/gpt-6-luna"
 
 # TODO (Evaluation Lead): the model used as the LLM judge in eval/run_eval.py.
 # It can be the same as MODEL_ID, but a different model reduces the risk of
