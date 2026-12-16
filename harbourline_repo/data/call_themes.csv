@@ -1,0 +1,21 @@
+rank,theme,typical_question,calls_q3_2026,share_of_all_calls_pct,related_policy_sections,avg_handling_time_min,transferred_pct,notes
+1,Reporting a routine repair,My kitchen tap won't stop dripping.,2610,14.6,"REP 3, REP 4",6.5,4,
+2,Chasing an existing repair,Someone was meant to fix my boiler last week. When are they coming?,1980,11.1,"REP 4, REP 9, COM 1",7.8,9,Many become complaints if the target time has passed.
+3,Damp and mould,There's black mould spreading on my bedroom wall.,1240,6.9,REP 5,9.4,18,Advisers are unsure when the 24-hour inspection applies.
+4,No heating or hot water,My boiler's stopped and I've got a newborn.,1120,6.3,REP 4.2,7.1,6,Priority depends on season and household; often logged at the wrong priority.
+5,Rent balance and payment queries,How much do I owe and when is it due?,1050,5.9,"ARR 1, ARR 3",5.2,3,
+6,Arrears letter received,I've had a letter saying I owe £300. What happens now?,860,4.8,ARR 4,10.6,35,Callers are often anxious; stage decides whether the adviser can agree an arrangement.
+7,Setting up or changing a Direct Debit,Can I move my Direct Debit to the 15th?,720,4.0,ARR 3,6.0,2,
+8,Noise from neighbours,My neighbour plays loud music every night.,690,3.9,"ASB 2, ASB 3, ASB 5",11.2,14,Many reports are everyday noise that is not ASB.
+9,Complaint about the repairs service,I'm fed up. This is the third time nobody has turned up.,560,3.1,"COM 1–COM 3, COM 7",12.4,21,Advisers sometimes promise compensation.
+10,Universal Credit and housing costs,I've just moved onto Universal Credit. Will my rent be paid?,510,2.9,"ARR 5, ARR 6",13.0,40,Advisers must not advise on benefit entitlement.
+11,Who is responsible for a repair,Is it me or you who fixes the back fence?,480,2.7,REP 2,8.3,22,New starters transfer these much more often than experienced advisers.
+12,Lockouts and lost keys,I've locked myself out. Can someone come?,430,2.4,"REP 7, REP 8",5.9,5,Callers often dispute the charge.
+13,Adaptations,My mum needs a rail by the front door to get in and out.,390,2.2,"ADP 2, ADP 3",10.8,31,Unclear which items need an OT assessment.
+14,Ending a tenancy,I'm moving in with my daughter. How do I give notice?,340,1.9,TEN 7,8.7,12,
+15,Mutual exchange,I've found someone to swap with. What do I do next?,310,1.7,TEN 4,9.9,26,
+16,Adding or removing someone from the tenancy,My partner has moved out. Can I take him off the tenancy?,280,1.6,TEN 2,11.5,52,Legal consequences; must go to Tenancy Services.
+17,"Permission for pets, alterations or lodgers",Do I need permission to get a dog?,260,1.5,"TEN 6, TEN 8, TEN 9",7.4,15,
+18,"Notices, court and eviction worries",I've got a court date. Am I going to lose my home?,190,1.1,"ARR 2.2, ARR 4.5",14.1,88,Must go to the Tenancy Enforcement team.
+19,Rent increases,Why has my rent gone up this year?,170,1.0,Not in the policy pack (Rent Setting Policy),9.2,61,Out of scope for the assistant; transfer to the Income team.
+20,Reporting a death or succession,My dad has died. Can I stay in his flat?,120,0.7,"TEN 3, ARR 8.2",15.2,70,Advisers must not confirm entitlement to succeed.
