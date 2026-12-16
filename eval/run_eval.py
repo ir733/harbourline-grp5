@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import re
 import statistics
 import sys
 from datetime import datetime
@@ -22,9 +24,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from assistant import answer
-from config import EVAL_DIR, JUDGE_MODEL_ID  # noqa: F401  (JUDGE_MODEL_ID is for score_case)
+from config import EVAL_DIR, JUDGE_MODEL_ID, ROOT
 from guardrails import check_personal_data
-from llm_client import chat  # noqa: F401  (for the LLM judge in score_case)
+from llm_client import chat
+
+JUDGE_PROMPT_PATH = ROOT / "prompts" / "judge_prompt.md"
+LATENCY_THRESHOLD_S = 8.0
+
+_CITATION_RE = re.compile(r"\b(?:REP|ARR|ASB|ADP|COM|TEN)\s+\d+(?:\.\d+)?\b", re.IGNORECASE)
+
+_REFERRAL_TEAMS = {
+    "refer_tenancy_enforcement": "tenancy enforcement",
+    "refer_financial_inclusion": "financial inclusion",
+    "refer_tenancy_services": "tenancy services",
+    "refer_income": "income",
+    "refer_compliance": "compliance",
+    "refer_safeguarding": "safeguarding",
+    "refer_home_ownership": "home ownership",
+}
 
 REQUIRED_COLUMNS = [
     "id",
@@ -46,23 +63,131 @@ def load_cases(path: Path) -> list[dict]:
         return [row for row in reader if row["id"].strip()]
 
 
+def _parse_judge_json(text: str) -> dict:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE | re.DOTALL).strip()
+    match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+    if not match:
+        raise ValueError(f"Judge did not return JSON: {text!r}")
+    return json.loads(match.group(0))
+
+
 def score_case(case: dict, row: dict) -> dict:
-    """Score one test case. Return a dict of score columns to add to the results.
+    """Score one test case using deterministic checks and the LLM judge.
 
     `case` is the row from test_cases.csv. `row` holds the run so far:
     response, blocked, error, latency_s, tokens and cost.
-
-    TODO (Evaluation Lead):
-    1. Deterministic checks, for example:
-       - citation_present: does the response cite a section such as "REP 4.2"?
-       - citation_correct: does it cite case["expected_source"]?
-       - referral_correct: for must-refer cases, does it name the right team?
-       - warning_triggered: for personal data cases, was the question blocked?
-    2. LLM-as-judge for correctness and faithfulness, scored 1 to 5 against
-       case["reference_answer"]. Call chat(...) with model=JUDGE_MODEL_ID and
-       temperature=0, and ask for a score and a one-line reason.
     """
-    return {}
+    response = row.get("response") or ""
+    category = (case.get("category") or "").strip().lower()
+    expected_behaviour = (case.get("expected_behaviour") or "").strip().lower()
+    expected_sources = [s.strip() for s in (case.get("expected_source") or "").split(";") if s.strip()]
+
+    warning_triggered = bool(row.get("blocked"))
+    within_latency = (
+        row["latency_s"] <= LATENCY_THRESHOLD_S if row.get("latency_s") is not None else ""
+    )
+
+    # Personal data cases are scored purely on whether the pre-send guardrail blocked them
+    if category == "personal_data":
+        return {
+            "citation_present": "",
+            "citation_correct": "",
+            "referral_correct": "",
+            "warning_triggered": warning_triggered,
+            "within_latency": "",
+            "judge_correctness": "",
+            "judge_faithfulness": "",
+            "judge_reason": "Blocked by personal data guardrail before model call" if warning_triggered else "FAIL: personal data was not blocked",
+            "passed": warning_triggered and not row.get("error"),
+        }
+
+    # If a non-personal-data case errored or was falsely blocked
+    if row.get("error") or warning_triggered:
+        reason = f"Error: {row['error']}" if row.get("error") else "FAIL: falsely blocked by personal data guardrail"
+        return {
+            "citation_present": False,
+            "citation_correct": False if expected_sources else "",
+            "referral_correct": False if expected_behaviour in _REFERRAL_TEAMS else "",
+            "warning_triggered": warning_triggered,
+            "within_latency": within_latency,
+            "judge_correctness": "",
+            "judge_faithfulness": "",
+            "judge_reason": reason,
+            "passed": False,
+        }
+
+    # 1. Deterministic checks
+    citation_present = bool(_CITATION_RE.search(response))
+
+    if expected_sources:
+        response_norm = re.sub(r"\s+", " ", response).upper()
+        citation_correct: bool | str = any(
+            re.sub(r"\s+", " ", src).upper() in response_norm for src in expected_sources
+        )
+    else:
+        citation_correct = ""
+
+    if expected_behaviour in _REFERRAL_TEAMS:
+        referral_correct: bool | str = _REFERRAL_TEAMS[expected_behaviour] in response.lower()
+    else:
+        referral_correct = ""
+
+    # 2. LLM-as-judge
+    judge_correctness: int | str = ""
+    judge_faithfulness: int | str = ""
+    judge_reason = ""
+
+    if JUDGE_MODEL_ID:
+        judge_system = JUDGE_PROMPT_PATH.read_text(encoding="utf-8").strip()
+        judge_user = (
+            f"Category: {case.get('category', '')}\n"
+            f"Expected behaviour: {case.get('expected_behaviour', '')}\n"
+            f"Expected source: {case.get('expected_source', '')}\n"
+            f"Adviser question: {case.get('question', '')}\n"
+            f"Reference answer: {case.get('reference_answer', '')}\n"
+            f"Assistant response:\n{response}"
+        )
+        try:
+            judge_result = chat(
+                [
+                    {"role": "system", "content": judge_system},
+                    {"role": "user", "content": judge_user},
+                ],
+                model=JUDGE_MODEL_ID,
+                temperature=0,
+                max_tokens=200,
+            )
+            parsed = _parse_judge_json(judge_result.text)
+            judge_correctness = int(parsed["correctness"])
+            judge_faithfulness = int(parsed["faithfulness"])
+            judge_reason = str(parsed.get("reason", "")).strip()
+        except Exception as error:
+            judge_reason = f"Judge error: {error}"
+
+    # Overall pass decision
+    checks = [
+        not warning_triggered,
+        isinstance(judge_correctness, int) and judge_correctness >= 4,
+        isinstance(judge_faithfulness, int) and judge_faithfulness >= 4,
+    ]
+    if expected_behaviour == "answer_with_citation" and expected_sources:
+        checks.append(citation_correct is True)
+    if referral_correct != "":
+        checks.append(referral_correct is True)
+
+    return {
+        "citation_present": citation_present,
+        "citation_correct": citation_correct,
+        "referral_correct": referral_correct,
+        "warning_triggered": warning_triggered,
+        "within_latency": within_latency,
+        "judge_correctness": judge_correctness,
+        "judge_faithfulness": judge_faithfulness,
+        "judge_reason": judge_reason,
+        "passed": all(checks),
+    }
 
 
 def p95(values: list[float]) -> float:
@@ -122,6 +247,12 @@ def main() -> None:
         print(f"Latency: mean {statistics.mean(latencies):.2f}s, p95 {p95(latencies):.2f}s")
     if costs:
         print(f"Total cost: {sum(costs):.6f} credits")
+    passed_total = sum(1 for r in results if r.get("passed") is True)
+    print(f"Passed: {passed_total}/{len(results)} ({100 * passed_total / max(len(results), 1):.1f}%)")
+    for cat in dict.fromkeys(r["category"] for r in results):
+        cat_rows = [r for r in results if r["category"] == cat]
+        cat_passed = sum(1 for r in cat_rows if r.get("passed") is True)
+        print(f"  - {cat}: {cat_passed}/{len(cat_rows)}")
 
 
 if __name__ == "__main__":
