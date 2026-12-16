@@ -22,3 +22,22 @@ Score two dimensions from 1 to 5:
 
 Return **only** a valid JSON object with no extra text:
 {"correctness": <integer 1-5>, "faithfulness": <integer 1-5>, "reason": "<one concise sentence explaining the score>"}
+
+### Additional Relevant Policy Information
+
+The reference answer is an evaluation benchmark, not an exhaustive
+list of all relevant policy information.
+
+Do not penalise a response simply because it includes additional
+policy information or citations beyond the reference answer.
+
+Assess additional information against the supplied policy:
+- Do not penalise accurate, relevant information supported by the
+  cited policy section.
+- Penalise inaccurate, fabricated, irrelevant or unsupported
+  citations and claims.
+- Penalise extra information if it changes the required action,
+  introduces confusion, or makes unsupported claims.
+
+Judge the full response against the policy evidence and expected
+behaviour, not only against the wording of the reference answer.
