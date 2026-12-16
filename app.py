@@ -30,11 +30,15 @@ question = st.chat_input("Ask a policy question")
 if question:
     warnings = check_personal_data(question)
     if warnings:
-        # TODO (Build Lead): agree with your team what should happen here.
-        # At the moment the question is not sent and the adviser sees why.
+        # Block sending before anything reaches OpenRouter (DPO requirement: over-cautious).
         st.warning("This question was not sent because it may contain tenant personal data:")
         for warning in warnings:
             st.markdown(f"- {warning}")
+        st.info(
+            "Please remove any names, addresses, postcodes, tenancy references, phone numbers, "
+            "emails, or dates of birth, and ask about the situation instead "
+            "(for example: *'A tenant has a three-month-old baby and no heating'*)."
+        )
         st.stop()
 
     st.session_state.messages.append({"role": "user", "content": question})

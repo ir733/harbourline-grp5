@@ -6,14 +6,16 @@ OpenAI Python SDK with OpenRouter's base URL.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from openai import APIStatusError, OpenAI
 
-from config import APP_TITLE, MAX_TOKENS, MODEL_ID, OPENROUTER_BASE_URL, TEMPERATURE
+from config import APP_TITLE, LOG_DIR, MAX_TOKENS, MODEL_ID, OPENROUTER_BASE_URL, TEMPERATURE
 
 load_dotenv()
 
@@ -81,8 +83,26 @@ def chat(
         cost=getattr(usage, "cost", None),
     )
 
-    # TODO (Build Lead): log every call to a file in LOG_DIR (see config.py):
-    # timestamp, model, latency, tokens and cost. Decide whether to log the
-    # question and answer text, and make sure no tenant data is ever logged.
-
+    _log_call(result)
     return result
+
+
+def _log_call(result: ChatResult) -> None:
+    """Append privacy-safe call metadata to LOG_DIR/calls.jsonl.
+
+    Logs timing, token counts and cost only. Question text, answer text and
+    adviser identity are intentionally excluded to meet DPO and union
+    requirements.
+    """
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model": result.model,
+        "latency_s": result.latency_s,
+        "prompt_tokens": result.prompt_tokens,
+        "completion_tokens": result.completion_tokens,
+        "cost": result.cost,
+    }
+    log_path = LOG_DIR / "calls.jsonl"
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
