@@ -14,10 +14,10 @@ ROOT = Path(__file__).resolve().parent
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 APP_TITLE = "Harbourline Policy Assistant (training)"
 
-# Pinned exact OpenRouter model ID (no "latest" alias) for reproducible evaluation.
+# Pinned model (see README for reasons why we chose this model).
 MODEL_ID = "openai/gpt-6-luna"
 
-# Pinned judge model used by eval/run_eval.py (different family from MODEL_ID to avoid self-bias).
+# Pinned judge model (see README for reasons why we chose this model).
 JUDGE_MODEL_ID = "mistralai/mistral-small-2603"
 
 TEMPERATURE = 0.2
